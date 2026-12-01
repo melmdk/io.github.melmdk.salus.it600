@@ -5,6 +5,7 @@ import type { IT600Gateway } from '../../lib/salus-api';
 import type { ClimateDevice } from '../../lib/device-types';
 import { computeDiagnostics, fireProblemTriggers } from '../../lib/diagnostics';
 import { AvailabilityTracker } from '../../lib/availability';
+import { CURRENT_HVAC_HEAT } from '../../lib/constants';
 import type { HvacMode, PresetMode } from '../../lib/constants';
 
 interface SalusIT600App extends Homey.App {
@@ -32,8 +33,8 @@ class ThermostatDevice extends Homey.Device {
       this.log('Added alarm_battery capability');
     }
 
-    // Diagnostics capabilities (for devices paired before v0.10)
-    for (const capability of ['alarm_generic', 'salus_problems']) {
+    // Diagnostics (before v0.10) and the heating indicator (before v0.11)
+    for (const capability of ['alarm_generic', 'salus_problems', 'salus_heating']) {
       if (!this.hasCapability(capability)) {
         await this.addCapability(capability).catch(this.error);
         this.log(`Added ${capability} capability`);
@@ -119,6 +120,11 @@ class ThermostatDevice extends Homey.Device {
 
     if (this.hasCapability('salus_preset_mode')) {
       setIfChanged('salus_preset_mode', device.presetMode);
+    }
+
+    // True while the thermostat calls for heat (its zone valve is open)
+    if (this.hasCapability('salus_heating')) {
+      setIfChanged('salus_heating', device.hvacAction === CURRENT_HVAC_HEAT);
     }
 
     // Signal capabilities are added only once the device reports a value

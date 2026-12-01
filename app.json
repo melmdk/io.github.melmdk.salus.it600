@@ -421,7 +421,8 @@
         "measure_battery",
         "alarm_battery",
         "salus_preset_mode",
-        "thermostat_mode"
+        "thermostat_mode",
+        "salus_heating"
       ],
       "capabilitiesOptions": {
         "target_temperature": {
@@ -633,6 +634,25 @@
       "getable": true,
       "setable": false,
       "uiComponent": "sensor"
+    },
+    "salus_heating": {
+      "type": "boolean",
+      "title": {
+        "en": "Heating",
+        "da": "Varmer"
+      },
+      "getable": true,
+      "setable": false,
+      "uiComponent": "sensor",
+      "insights": true,
+      "insightsTitleTrue": {
+        "en": "Heating started",
+        "da": "Begyndte at varme"
+      },
+      "insightsTitleFalse": {
+        "en": "Heating stopped",
+        "da": "Holdt op med at varme"
+      }
     },
     "salus_lqi": {
       "type": "number",

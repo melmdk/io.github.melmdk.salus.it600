@@ -1,0 +1,10 @@
+{
+  "type": "boolean",
+  "title": { "en": "Heating", "da": "Varmer" },
+  "getable": true,
+  "setable": false,
+  "uiComponent": "sensor",
+  "insights": true,
+  "insightsTitleTrue": { "en": "Heating started", "da": "Begyndte at varme" },
+  "insightsTitleFalse": { "en": "Heating stopped", "da": "Holdt op med at varme" }
+}
