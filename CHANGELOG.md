@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-27
+
 ### Added
 - Thermostat "Heating" indicator (`salus_heating`): on while the thermostat calls for heat, logged in Insights. Thermostats paired before get it automatically
 

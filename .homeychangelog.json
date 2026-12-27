@@ -1,4 +1,7 @@
 {
+  "0.11.0": {
+    "en": "Thermostats show when they call for heat. \"Heat\" now sets a permanent hold, new values no longer jump back for a moment, and devices tell when the gateway is not reachable. Short gateway hiccups no longer block commands."
+  },
   "0.10.1": {
     "en": "The wiring centre image now has a transparent background. If combined device requests stop working after you switch them back on, the app log says so again. Sensors, plugs and blinds now tell Homey they are available only when that changes."
   },
