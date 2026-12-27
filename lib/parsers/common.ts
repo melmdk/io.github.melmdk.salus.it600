@@ -31,9 +31,12 @@ export function activeErrors(block: Record<string, unknown> | undefined): string
     .map(([, description]) => description);
 }
 
+const NO_SIGNAL_READING = -256;
+
 /**
  * Signal quality from `sIT600I`. The reading is absent from some payloads, so
- * the previous value is kept rather than dropping to null.
+ * the previous value is kept rather than dropping to null. The gateway sends
+ * -256 dBm (with LQI 0) when it has no reading; that is null.
  */
 export function signalOf(
   d: ApiDeviceStatus,
@@ -41,6 +44,7 @@ export function signalOf(
 ): { rssi: number | null; lqi: number | null } {
   const rssi = d.sIT600I?.LastMessageRSSI_d;
   const lqi = d.sIT600I?.LastMessageLQI_d;
+  if (rssi === NO_SIGNAL_READING) return { rssi: null, lqi: null };
   return {
     rssi: typeof rssi === 'number' ? rssi : previous?.rssi ?? null,
     lqi: typeof lqi === 'number' ? lqi : previous?.lqi ?? null,

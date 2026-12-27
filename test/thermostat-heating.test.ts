@@ -82,3 +82,25 @@ test('thermostat: salus_heating is written only when it changes', async () => {
   const heating = device.writes.filter(([id]) => id === 'salus_heating').map(([, v]) => v);
   assert.deepEqual(heating, [false, true, false]);
 });
+
+test('wiring centre and thermostat: a signal value that is no longer a reading is cleared', async () => {
+  const thermostat = await load(CURRENT_HVAC_IDLE);
+  thermostat.capabilities.set('salus_rssi', -256);
+  thermostat.capabilities.set('salus_lqi', 0);
+  await thermostat.updateState();
+  assert.deepEqual([thermostat.getCapabilityValue('salus_rssi'), thermostat.getCapabilityValue('salus_lqi')], [null, null]);
+
+  gateway = { getWiringCentreDevice: () => ({ connected: true, problems: [], rssi: null, lqi: null }) };
+  // eslint-disable-next-line global-require, node/no-missing-require -- compiled .js sits next to the test build
+  const WiringCentre = require('../drivers/wiring-centre/device') as new () => Thermostat;
+  const centre = new WiringCentre();
+  centre.capabilities.set('salus_rssi', -256);
+  centre.capabilities.set('salus_lqi', 0);
+  await centre.onInit();
+  assert.deepEqual([centre.getCapabilityValue('salus_rssi'), centre.getCapabilityValue('salus_lqi')], [null, null]);
+});
+
+test('thermostat: signal capabilities are not added before there is a reading', async () => {
+  const device = await load(CURRENT_HVAC_IDLE);
+  assert.equal(device.hasCapability('salus_rssi'), false);
+});

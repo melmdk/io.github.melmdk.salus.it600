@@ -129,8 +129,8 @@ class ThermostatDevice extends Homey.Device {
 
     // Signal capabilities are added only once the device reports a value
     for (const [capability, value] of [['salus_rssi', device.rssi], ['salus_lqi', device.lqi]] as const) {
-      if (value === null) continue;
       if (!this.hasCapability(capability)) {
+        if (value === null) continue;
         await this.addCapability(capability).catch(this.error);
         this.log(`Added ${capability} capability`);
       }

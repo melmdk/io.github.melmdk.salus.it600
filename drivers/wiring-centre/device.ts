@@ -86,8 +86,8 @@ class WiringCentreDevice extends Homey.Device {
 
     setIfChanged('alarm_generic', diagnostics.alarm);
     setIfChanged('salus_problems', diagnostics.text);
-    if (device.rssi !== null) setIfChanged('salus_rssi', device.rssi);
-    if (device.lqi !== null) setIfChanged('salus_lqi', device.lqi);
+    setIfChanged('salus_rssi', device.rssi);
+    setIfChanged('salus_lqi', device.lqi);
 
     await Promise.all(updates).catch(this.error);
 

@@ -111,6 +111,15 @@ test('signal keeps last value', () => {
   assert.equal(parseClimateDevice(sq610())?.rssi, null, 'no sIT600I and no previous');
 });
 
+test('signal: -256 dBm means the gateway has no reading, not a signal', () => {
+  const previous = { ...(parseClimateDevice(sq610()) as NonNullable<ReturnType<typeof parseClimateDevice>>), rssi: -70, lqi: 200 };
+  const entry = sq610();
+  entry.sIT600I = { LastMessageRSSI_d: -256, LastMessageLQI_d: 0 };
+  const device = parseClimateDevice(entry, previous);
+  assert.equal(device?.rssi, null);
+  assert.equal(device?.lqi, null);
+});
+
 test('parses 2 wiring centres', () => {
   const centres = wcEntries.map((d) => parseWiringCentre(d)).filter((d) => d !== null);
   assert.deepEqual(centres.map((d) => d?.name).sort(), ['Attic storage', 'Basement stairs']);

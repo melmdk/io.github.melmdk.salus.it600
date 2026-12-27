@@ -10,6 +10,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Thermostat "Heating" indicator (`salus_heating`): on while the thermostat calls for heat, logged in Insights. Thermostats paired before get it automatically
 
+### Fixed
+- Signal strength and link quality are empty when the gateway has no reading, instead of showing -256 dBm and 0
+
 ## [0.10.1] - 2026-10-28
 
 ### Changed
