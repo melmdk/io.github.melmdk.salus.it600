@@ -45,3 +45,8 @@ export class AvailabilityTracker {
     }
   }
 }
+
+/** Why a device has no data: the gateway does not list it, or there is no gateway to ask. */
+export function missingReason(gateway: unknown): string {
+  return gateway ? 'Device not found' : 'Gateway not reachable';
+}

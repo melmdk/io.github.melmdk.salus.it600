@@ -10,7 +10,7 @@ const climate = loadFixture('deviceid-climate');
 // Detail entries of every family the fixtures cover (wiring centres included).
 const detailPool = [loadFixture('deviceid-combined')];
 
-function setup(fake: Partial<FakeGatewayOptions> = {}) {
+function setup(fake: Partial<FakeGatewayOptions> = {}, now?: () => number) {
   const transport = fakeGateway({
     protocol: 'aes-256-cbc',
     euid: EUID,
@@ -24,7 +24,7 @@ function setup(fake: Partial<FakeGatewayOptions> = {}) {
     log: (...args: unknown[]) => logs.push(args.map(String).join(' ')),
     error: (...args: unknown[]) => errors.push(args.map(String).join(' ')),
   };
-  const gateway = new IT600Gateway(EUID, '10.0.0.9', { transport, protocol: 'aes-256-cbc', logger });
+  const gateway = new IT600Gateway(EUID, '10.0.0.9', { transport, protocol: 'aes-256-cbc', logger, now });
   const climateCount = () => gateway.getClimateDevices().size;
   /** The one fallback notice was logged exactly once, with `reason`. */
   const checkFallbackLog = (reason: RegExp): void => {
@@ -247,4 +247,60 @@ test('detail entries without a UniID are skipped, the rest are refreshed', async
   await gateway.pollStatus();
   assert.equal(climateCount(), EXPECTED_CLIMATE);
   assert.ok([...gateway.getClimateDevices().keys()].every((id) => /^00000000000000[0-9a-f]{2}$/.test(id)));
+});
+
+test('a device missing from a poll is kept for 90 seconds, then it is gone', async () => {
+  let time = 1000;
+  const fixtures = { readall };
+  const { gateway, climateCount } = setup({ fixtures }, () => time);
+  await gateway.pollStatus();
+  const [missing] = gateway.getClimateDevices().keys();
+  fixtures.readall = { ...readall, id: readall.id?.filter((d) => d.data?.UniID !== missing) };
+  for (const elapsed of [30000, 60000, 90000]) {
+    time = 1000 + elapsed;
+    await gateway.pollStatus();
+    assert.ok(gateway.getClimateDevice(missing), `kept after ${elapsed / 1000} s`);
+  }
+  time = 1000 + 120000;
+  await gateway.pollStatus();
+  assert.equal(gateway.getClimateDevice(missing), undefined);
+  assert.equal(climateCount(), EXPECTED_CLIMATE - 1);
+});
+
+test('devices whose details keep failing are gone after 90 seconds, so their old values are not shown as current', async () => {
+  let time = 1000;
+  let failing = false;
+  const { gateway, climateCount } = setup({ onDetails: () => (failing ? 'reject' : 'ok') }, () => time);
+  await gateway.pollStatus();
+  failing = true;
+  time += 30000;
+  await gateway.pollStatus();
+  assert.equal(climateCount(), EXPECTED_CLIMATE);
+  time += 90000;
+  await gateway.pollStatus();
+  assert.equal(climateCount(), 0);
+});
+
+test('the last device of a kind goes away too', async () => {
+  let time = 1000;
+  const fixtures = { readall };
+  const { gateway } = setup({ fixtures }, () => time);
+  await gateway.pollStatus();
+  assert.equal(gateway.getWiringCentreDevices().size, 2);
+  const centres = [...gateway.getWiringCentreDevices().keys()];
+  fixtures.readall = { ...readall, id: readall.id?.filter((d) => !centres.includes(d.data?.UniID)) };
+  time += 120000;
+  await gateway.pollStatus();
+  assert.equal(gateway.getWiringCentreDevices().size, 0);
+});
+
+test('a new client of the same gateway starts with the known devices; another gateway does not', async () => {
+  const { gateway } = setup();
+  await gateway.pollStatus();
+  const same = setup().gateway;
+  same.adoptDevices(gateway);
+  assert.equal(same.getClimateDevices().size, EXPECTED_CLIMATE);
+  const other = new IT600Gateway('FEDCBA9876543210', '10.0.0.8');
+  other.adoptDevices(gateway);
+  assert.equal(other.getClimateDevices().size, 0);
 });

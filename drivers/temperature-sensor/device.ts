@@ -2,7 +2,7 @@
 
 import Homey from 'homey';
 import type { IT600Gateway } from '../../lib/salus-api';
-import { AvailabilityTracker } from '../../lib/availability';
+import { AvailabilityTracker, missingReason } from '../../lib/availability';
 import type { SensorDevice } from '../../lib/device-types';
 
 interface SalusIT600App extends Homey.App {
@@ -46,7 +46,7 @@ class TemperatureSensorDevice extends Homey.Device {
     const device = this.getDevice();
 
     if (!device) {
-      await this.applyAvailability('Device not found');
+      await this.applyAvailability(missingReason((this.homey.app as SalusIT600App).getGateway()));
       return;
     }
 

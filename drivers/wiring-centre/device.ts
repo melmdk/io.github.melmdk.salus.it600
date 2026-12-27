@@ -4,7 +4,7 @@ import Homey from 'homey';
 import type { IT600Gateway } from '../../lib/salus-api';
 import type { WiringCentreDevice as WiringCentreData } from '../../lib/device-types';
 import { computeDiagnostics, fireProblemTriggers } from '../../lib/diagnostics';
-import { AvailabilityTracker } from '../../lib/availability';
+import { AvailabilityTracker, missingReason } from '../../lib/availability';
 
 interface SalusIT600App extends Homey.App {
   getGateway(): IT600Gateway | null;
@@ -62,8 +62,10 @@ class WiringCentreDevice extends Homey.Device {
     const device = this.getDevice();
 
     if (!device) {
-      await this.setConnected(false);
-      await this.applyAvailability('Device not found');
+      const gateway = (this.homey.app as SalusIT600App).getGateway();
+      // Without a gateway nothing is known about the wiring centre itself
+      if (gateway) await this.setConnected(false);
+      await this.applyAvailability(missingReason(gateway));
       return;
     }
 

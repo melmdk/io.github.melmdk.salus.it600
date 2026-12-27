@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GatewayConnection } from '../lib/gateway-connection';
+import { GatewayConnection, POLL_FAILURE_LIMIT } from '../lib/gateway-connection';
 import type { ConnectTarget, ManagedGateway, SettingsStore } from '../lib/gateway-connection';
 import type { GatewayStatus } from '../lib/gateway-settings';
 import { IT600Gateway, IT600UnreachableError } from '../lib/salus-api';
@@ -48,6 +48,7 @@ class FakeGateway implements ManagedGateway {
   connectCalls = 0;
   polls = 0;
   combined: boolean | null = null;
+  adopted: unknown = null;
   constructor(
     readonly target: ConnectTarget,
     private readonly onConnect: () => Promise<{ protocol: ProtocolName }>,
@@ -61,6 +62,10 @@ class FakeGateway implements ManagedGateway {
 
   setCombinedDetailRequests(enabled: boolean) {
     this.combined = enabled;
+  }
+
+  adoptDevices(previous: FakeGateway) {
+    this.adopted = previous;
   }
 
   pollStatus() {
@@ -197,14 +202,19 @@ test('the poll-drop guard keeps a gateway a user connect just installed', async 
   assert.equal(errors[0][0], 'Polling error:');
 });
 
-test('a failed poll drops the gateway so the next tick reconnects', async () => {
-  const { connection, created } = setup({
+test('three failed polls in a row drop the gateway, tell the devices, and the next tick reconnects', async () => {
+  const { connection, created, updates } = setup({
     settings: { gateway: SAVED },
     behaviours: [{ poll: () => Promise.reject(new Error('Gateway request timeout')) }, {}],
   });
   await connection.connect(HOST, EUID);
   await connection.pollOnce();
+  await connection.pollOnce();
+  assert.equal(connection.getGateway(), created[0], 'commands still work after one or two failed polls');
+  assert.equal(updates(), 0);
+  await connection.pollOnce();
   assert.equal(connection.getGateway(), null);
+  assert.equal(updates(), 1, 'devices learn that the gateway is gone');
 
   await connection.pollOnce();
   assert.equal(created.length, 2);
@@ -321,7 +331,7 @@ test('the status of a settings page save names that save', async () => {
   assert.equal(status().ok, true);
   assert.equal(status().input, undefined, 'pairing and repair');
 
-  await connection.pollOnce(); // the poll fails and drops the gateway
+  for (let i = 0; i < POLL_FAILURE_LIMIT; i += 1) await connection.pollOnce(); // the polls fail and drop the gateway
   await connection.pollOnce(); // the background reconnect fails
   assert.equal(status().ok, false);
   assert.equal(status().input, undefined, 'background reconnect');
@@ -400,9 +410,9 @@ test('single network errors on the stored protocol keep it without probing', asy
   await connection.pollOnce();
   assert.equal(connection.getGateway()?.protocolName, 'aes-256-cbc', 'a success resets the count');
 
-  // Drop the gateway again (a failed poll) and fail twice more: still no probing.
+  // Drop the gateway again (failed polls) and fail twice more: still no probing.
   down = true;
-  await connection.pollOnce();
+  for (let i = 0; i < POLL_FAILURE_LIMIT; i += 1) await connection.pollOnce();
   assert.equal(connection.getGateway(), null);
   await failedAttempt();
   await failedAttempt();
@@ -457,4 +467,43 @@ test('after a failed re-detect the stored protocol gets 3 more tries before the 
   }
   assert.deepEqual(perAttempt, [1, 1, 1, 3, 1, 1, 1, 3]);
   assert.equal(savedProtocol(), 'aes-256-cbc', 'a failed re-detect keeps the stored protocol');
+});
+
+test('a successful poll resets the count of failed polls', async () => {
+  let fail = true;
+  const { connection, created } = setup({
+    behaviours: [{ poll: () => (fail ? Promise.reject(new Error('Gateway request timeout')) : Promise.resolve()) }],
+  });
+  await connection.connect(HOST, EUID);
+  await connection.pollOnce();
+  await connection.pollOnce();
+  fail = false;
+  await connection.pollOnce();
+  fail = true;
+  await connection.pollOnce();
+  await connection.pollOnce();
+  assert.equal(connection.getGateway(), created[0]);
+});
+
+test('a poll of a gateway that was replaced meanwhile does not update the devices', async () => {
+  const slowPoll = deferred();
+  const { connection, updates } = setup({ behaviours: [{ poll: () => slowPoll.promise }, {}] });
+  await connection.connect(HOST, EUID);
+  const polling = connection.pollOnce();
+  await flush();
+  await connection.connect(HOST, EUID);
+  slowPoll.resolve();
+  await polling;
+  assert.equal(updates(), 0, 'the new gateway has not been polled yet');
+});
+
+test('a new gateway takes over the known devices, also after the old one was dropped', async () => {
+  const { connection, created } = setup({
+    settings: { gateway: SAVED },
+    behaviours: [{ poll: () => Promise.reject(new Error('Gateway request timeout')) }, {}],
+  });
+  await connection.connect(HOST, EUID);
+  for (let i = 0; i < 4; i += 1) await connection.pollOnce();
+  assert.equal(created.length, 2);
+  assert.equal(created[1].adopted, created[0]);
 });

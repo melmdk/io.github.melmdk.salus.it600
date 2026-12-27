@@ -12,6 +12,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Signal strength and link quality are empty when the gateway has no reading, instead of showing -256 dBm and 0
+- Mode "Heat" sets a permanent hold, which is what Homey shows as "Heat". It put the thermostat on its schedule and then showed "Auto"
+- A new setpoint, mode, preset, plug or blind position no longer jumps back for up to 30 seconds while the gateway still reports the old value
+- Devices become unavailable with "Gateway not reachable" when three polls in a row fail, instead of keeping old values
+- One slow answer from the gateway no longer blocks commands, and a device missing from single polls keeps its values for 90 seconds instead of becoming "Device not found"
+- A command that was carried out is no longer reported as failed when the poll after it fails
+- "Eco" and "Cool" fail with a message on thermostats that do not have them, instead of silently switching to the schedule
+- The last device of a kind that is removed from the gateway becomes unavailable in Homey
 
 ## [0.10.1] - 2026-10-28
 

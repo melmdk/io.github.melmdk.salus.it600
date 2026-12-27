@@ -2,7 +2,8 @@
 
 import Homey from 'homey';
 import type { IT600Gateway } from '../../lib/salus-api';
-import { AvailabilityTracker } from '../../lib/availability';
+import { AvailabilityTracker, missingReason } from '../../lib/availability';
+import { PendingWrites } from '../../lib/pending-writes';
 import type { CoverDevice } from '../../lib/device-types';
 
 interface SalusIT600App extends Homey.App {
@@ -14,6 +15,7 @@ class CoverSalusDevice extends Homey.Device {
   private deviceId!: string;
   private updateHandler: (() => void) | null = null;
   private readonly availability = new AvailabilityTracker();
+  private readonly pendingWrites = new PendingWrites();
 
   async onInit(): Promise<void> {
     this.deviceId = this.getData().id as string;
@@ -54,7 +56,7 @@ class CoverSalusDevice extends Homey.Device {
     const device = this.getDevice();
 
     if (!device) {
-      await this.applyAvailability('Device not found');
+      await this.applyAvailability(missingReason(this.getGateway()));
       return;
     }
 
@@ -65,7 +67,7 @@ class CoverSalusDevice extends Homey.Device {
 
     const updates: Promise<void>[] = [this.applyAvailability(null)];
     const setIfChanged = (key: string, value: unknown): void => {
-      if (this.getCapabilityValue(key) !== value) {
+      if (this.pendingWrites.accepts(key, value) && this.getCapabilityValue(key) !== value) {
         updates.push(this.setCapabilityValue(key, value));
       }
     };
@@ -101,7 +103,8 @@ class CoverSalusDevice extends Homey.Device {
     // 'idle' doesn't need to send a command
 
     const app = this.homey.app as SalusIT600App;
-    await app.pollNow();
+    // The command was carried out; a failed poll only delays the new state
+    await app.pollNow().catch(this.error);
   }
 
   async onWindowCoveringsSet(value: number): Promise<void> {
@@ -114,10 +117,11 @@ class CoverSalusDevice extends Homey.Device {
       throw new Error('Gateway not connected');
     }
 
-    await gateway.setCoverPosition(this.deviceId, position);
+    await this.pendingWrites.write({ windowcoverings_set: position / 100 }, () => gateway.setCoverPosition(this.deviceId, position));
 
     const app = this.homey.app as SalusIT600App;
-    await app.pollNow();
+    // The command was carried out; a failed poll only delays the new state
+    await app.pollNow().catch(this.error);
   }
 }
 

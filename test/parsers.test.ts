@@ -63,6 +63,27 @@ test('temporary hold on an SQ610 still writes HoldType 0', async () => {
   assert.deepEqual(await writeFor('Temporary Hold'), { sIT600TH: { SetHoldType: 0 } });
 });
 
+test('each mode writes the hold type it is read back from', async () => {
+  const euid = '0123456789ABCDEF';
+  const transport = fakeGateway({
+    protocol: 'aes-256-cbc', euid, fixtures: { readall: loadFixture('readall') }, detailPool: [loadFixture('deviceid-combined')],
+  });
+  const gateway = new IT600Gateway(euid, '10.0.0.9', { transport, protocol: 'aes-256-cbc' });
+  await gateway.pollStatus();
+  const [id] = gateway.getClimateDevices().keys();
+  for (const mode of ['heat', 'auto', 'off'] as const) {
+    await gateway.setClimateMode(id, mode);
+    const written = transport.writes[transport.writes.length - 1].id?.[0].sIT600TH as { SetHoldType: number };
+    const entry = sq610();
+    (entry.sIT600TH as { HoldType: number }).HoldType = written.SetHoldType;
+    assert.equal(parseClimateDevice(entry)?.hvacMode, mode);
+  }
+  const sent = transport.writes.length;
+  await assert.rejects(gateway.setClimatePreset(id, 'Eco'), /Eco is not supported on this thermostat/);
+  await assert.rejects(gateway.setClimateMode(id, 'cool'), /Cool is not supported on this thermostat/);
+  assert.equal(transport.writes.length, sent, 'nothing is written for a preset or mode it does not have');
+});
+
 async function fc600Gateway() {
   const euid = '0123456789ABCDEF';
   // No FC600 in the fixtures: relabel Guest room, the write path keys on the model.

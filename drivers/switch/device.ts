@@ -2,7 +2,8 @@
 
 import Homey from 'homey';
 import type { IT600Gateway } from '../../lib/salus-api';
-import { AvailabilityTracker } from '../../lib/availability';
+import { AvailabilityTracker, missingReason } from '../../lib/availability';
+import { PendingWrites } from '../../lib/pending-writes';
 import type { SwitchDevice } from '../../lib/device-types';
 
 interface SalusIT600App extends Homey.App {
@@ -14,6 +15,7 @@ class SwitchSalusDevice extends Homey.Device {
   private deviceId!: string;
   private updateHandler: (() => void) | null = null;
   private readonly availability = new AvailabilityTracker();
+  private readonly pendingWrites = new PendingWrites();
 
   async onInit(): Promise<void> {
     this.deviceId = this.getData().id as string;
@@ -53,7 +55,7 @@ class SwitchSalusDevice extends Homey.Device {
     const device = this.getDevice();
 
     if (!device) {
-      await this.applyAvailability('Device not found');
+      await this.applyAvailability(missingReason(this.getGateway()));
       return;
     }
 
@@ -63,7 +65,7 @@ class SwitchSalusDevice extends Homey.Device {
     }
 
     const updates: Promise<void>[] = [this.applyAvailability(null)];
-    if (this.getCapabilityValue('onoff') !== device.isOn) {
+    if (this.pendingWrites.accepts('onoff', device.isOn) && this.getCapabilityValue('onoff') !== device.isOn) {
       updates.push(this.setCapabilityValue('onoff', device.isOn));
     }
     await Promise.all(updates).catch(this.error);
@@ -77,14 +79,14 @@ class SwitchSalusDevice extends Homey.Device {
       throw new Error('Gateway not connected');
     }
 
-    if (value) {
-      await gateway.turnOnSwitch(this.deviceId);
-    } else {
-      await gateway.turnOffSwitch(this.deviceId);
-    }
+    await this.pendingWrites.write(
+      { onoff: value },
+      () => (value ? gateway.turnOnSwitch(this.deviceId) : gateway.turnOffSwitch(this.deviceId)),
+    );
 
     const app = this.homey.app as SalusIT600App;
-    await app.pollNow();
+    // The command was carried out; a failed poll only delays the new state
+    await app.pollNow().catch(this.error);
   }
 }
 

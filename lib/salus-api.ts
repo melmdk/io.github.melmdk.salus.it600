@@ -131,6 +131,12 @@ export interface GatewayLogger {
 /** Consecutive dropped combined requests before they are switched off. */
 const COMBINED_FAILURE_LIMIT = 3;
 
+/**
+ * How long a device the polls no longer answer for is kept with its last
+ * values. The gateway now and then leaves one out of a single poll.
+ */
+const KEEP_MISSING_MS = 90000;
+
 /** One kind of device, fetched and refreshed together. */
 interface DeviceFamily {
   name: string;
@@ -184,6 +190,9 @@ export class IT600Gateway {
   private mutex: Mutex;
   private debug: boolean;
   private readonly logger: GatewayLogger;
+  private readonly now: () => number;
+  /** When each device object in the maps below was read. */
+  private readonly readAt = new WeakMap<object, number>();
 
   private gatewayDevice: GatewayDevice | null = null;
   private climateDevices: Map<string, ClimateDevice> = new Map();
@@ -211,12 +220,14 @@ export class IT600Gateway {
       protocol?: ProtocolName;
       transport?: Transport;
       logger?: GatewayLogger;
+      now?: () => number;
     } = {},
   ) {
     this.euid = normaliseEuid(euid);
     this.host = host;
     this.debug = opts.debug ?? false;
     this.logger = opts.logger ?? console;
+    this.now = opts.now ?? Date.now;
     this.mutex = gatewayMutex;
     this.transport = opts.transport
       ?? httpTransport(host, opts.port ?? DEFAULT_PORT, opts.requestTimeout ?? DEFAULT_REQUEST_TIMEOUT);
@@ -551,8 +562,36 @@ export class IT600Gateway {
         family.refresh(details);
       } catch (e) {
         this.logger.error(`Failed to poll ${family.name}:`, e);
+        // None of them answered: they keep their last values for a while
+        family.refresh([]);
       }
     }
+  }
+
+  /** The devices just read, plus those read before that are missing now but not for long. */
+  private withRecent<T extends object>(previous: Map<string, T>, read: Map<string, T>): Map<string, T> {
+    const now = this.now();
+    for (const device of read.values()) this.readAt.set(device, now);
+    for (const [id, device] of previous) {
+      if (!read.has(id) && now - (this.readAt.get(device) ?? 0) <= KEEP_MISSING_MS) read.set(id, device);
+    }
+    return read;
+  }
+
+  /** Start with the devices `previous` knew, if it is the same gateway, until the first poll. */
+  adoptDevices(previous: IT600Gateway): void {
+    if (previous.euid !== this.euid) return;
+    const adopt = <T extends object>(devices: Map<string, T>): Map<string, T> => {
+      for (const device of devices.values()) this.readAt.set(device, previous.readAt.get(device) ?? 0);
+      return new Map(devices);
+    };
+    this.gatewayDevice = previous.gatewayDevice;
+    this.climateDevices = adopt(previous.climateDevices);
+    this.wiringCentreDevices = adopt(previous.wiringCentreDevices);
+    this.binarySensorDevices = adopt(previous.binarySensorDevices);
+    this.switchDevices = adopt(previous.switchDevices);
+    this.coverDevices = adopt(previous.coverDevices);
+    this.sensorDevices = adopt(previous.sensorDevices);
   }
 
   /** Refresh gateway device */
@@ -597,19 +636,16 @@ export class IT600Gateway {
 
   /** Parse climate devices from batch response */
   private refreshClimateDevices(devices: ApiDeviceStatus[]): void {
-    if (devices.length === 0) return;
-    this.climateDevices = this.parseFamily(devices, this.climateDevices, parseClimateDevice, 'climate device');
+    this.climateDevices = this.withRecent(this.climateDevices, this.parseFamily(devices, this.climateDevices, parseClimateDevice, 'climate device'));
   }
 
   /** Parse wiring centres from batch response */
   private refreshWiringCentreDevices(devices: ApiDeviceStatus[]): void {
-    if (devices.length === 0) return;
-    this.wiringCentreDevices = this.parseFamily(devices, this.wiringCentreDevices, parseWiringCentre, 'wiring centre');
+    this.wiringCentreDevices = this.withRecent(this.wiringCentreDevices, this.parseFamily(devices, this.wiringCentreDevices, parseWiringCentre, 'wiring centre'));
   }
 
   /** Parse binary sensor devices from batch response */
   private refreshBinarySensorDevices(devices: ApiDeviceStatus[]): void {
-    if (devices.length === 0) return;
     const newDevices = new Map<string, BinarySensorDevice>();
 
     for (const device of devices) {
@@ -662,12 +698,11 @@ export class IT600Gateway {
       }
     }
 
-    this.binarySensorDevices = newDevices;
+    this.binarySensorDevices = this.withRecent(this.binarySensorDevices, newDevices);
   }
 
   /** Parse temperature sensor devices from batch response */
   private refreshSensorDevices(devices: ApiDeviceStatus[]): void {
-    if (devices.length === 0) return;
     const newDevices = new Map<string, SensorDevice>();
 
     for (const device of devices) {
@@ -700,12 +735,11 @@ export class IT600Gateway {
       }
     }
 
-    this.sensorDevices = newDevices;
+    this.sensorDevices = this.withRecent(this.sensorDevices, newDevices);
   }
 
   /** Parse switch devices from batch response */
   private refreshSwitchDevices(devices: ApiDeviceStatus[]): void {
-    if (devices.length === 0) return;
     const newDevices = new Map<string, SwitchDevice>();
 
     for (const device of devices) {
@@ -740,12 +774,11 @@ export class IT600Gateway {
       }
     }
 
-    this.switchDevices = newDevices;
+    this.switchDevices = this.withRecent(this.switchDevices, newDevices);
   }
 
   /** Parse cover devices from batch response */
   private refreshCoverDevices(devices: ApiDeviceStatus[]): void {
-    if (devices.length === 0) return;
     const newDevices = new Map<string, CoverDevice>();
 
     for (const device of devices) {
@@ -789,7 +822,7 @@ export class IT600Gateway {
       }
     }
 
-    this.coverDevices = newDevices;
+    this.coverDevices = this.withRecent(this.coverDevices, newDevices);
   }
 
   /** Round temperature to nearest 0.5 */
@@ -890,7 +923,9 @@ export class IT600Gateway {
       const systemMode = mode === HVAC_MODE_HEAT ? 4 : mode === HVAC_MODE_COOL ? 3 : 0;
       requestData = { sTherS: { SetSystemMode: systemMode } };
     } else {
-      const holdType = mode === HVAC_MODE_OFF ? 7 : 0;
+      if (mode === HVAC_MODE_COOL) throw new IT600CommandError('Cool is not supported on this thermostat');
+      // The same hold types the mode is read from: "heat" is a permanent hold, "auto" the schedule
+      const holdType = mode === HVAC_MODE_OFF ? 7 : mode === HVAC_MODE_HEAT ? 2 : 0;
       requestData = { sIT600TH: { SetHoldType: holdType } };
     }
 
@@ -921,8 +956,9 @@ export class IT600Gateway {
       if (holdType === 6) throw new IT600CommandError('Away is not supported on this thermostat');
       requestData = { sComm: { SetHoldType: holdType } };
     } else {
-      // Standard thermostats don't support Eco or Temporary Hold
-      if (holdType === 10 || holdType === 1) holdType = 0;
+      if (preset === PRESET_ECO) throw new IT600CommandError('Eco is not supported on this thermostat');
+      // Standard thermostats have no Temporary Hold: they follow the schedule
+      if (holdType === 1) holdType = 0;
       requestData = { sIT600TH: { SetHoldType: holdType } };
     }
 

@@ -4,7 +4,8 @@ import Homey from 'homey';
 import type { IT600Gateway } from '../../lib/salus-api';
 import type { ClimateDevice } from '../../lib/device-types';
 import { computeDiagnostics, fireProblemTriggers } from '../../lib/diagnostics';
-import { AvailabilityTracker } from '../../lib/availability';
+import { AvailabilityTracker, missingReason } from '../../lib/availability';
+import { PendingWrites } from '../../lib/pending-writes';
 import { CURRENT_HVAC_HEAT } from '../../lib/constants';
 import type { HvacMode, PresetMode } from '../../lib/constants';
 
@@ -18,6 +19,7 @@ class ThermostatDevice extends Homey.Device {
   private updateHandler: (() => void) | null = null;
   private previousProblems: string[] | null = null;
   private readonly availability = new AvailabilityTracker();
+  private readonly pendingWrites = new PendingWrites();
 
   async onInit(): Promise<void> {
     this.deviceId = this.getData().id as string;
@@ -84,7 +86,7 @@ class ThermostatDevice extends Homey.Device {
     const device = this.getDevice();
 
     if (!device) {
-      await this.applyAvailability('Device not found');
+      await this.applyAvailability(missingReason(this.getGateway()));
       return;
     }
 
@@ -96,7 +98,7 @@ class ThermostatDevice extends Homey.Device {
     // Only update capabilities whose values have changed
     const updates: Promise<void>[] = [this.applyAvailability(null)];
     const setIfChanged = (key: string, value: unknown): void => {
-      if (this.getCapabilityValue(key) !== value) {
+      if (this.pendingWrites.accepts(key, value) && this.getCapabilityValue(key) !== value) {
         updates.push(this.setCapabilityValue(key, value));
       }
     };
@@ -155,11 +157,13 @@ class ThermostatDevice extends Homey.Device {
       throw new Error('Gateway not connected');
     }
 
-    await gateway.setClimateTemperature(this.deviceId, value);
+    // The gateway takes steps of half a degree
+    const step = Math.round(value * 2) / 2;
+    await this.pendingWrites.write({ target_temperature: step }, () => gateway.setClimateTemperature(this.deviceId, value));
 
-    // Poll to get updated state
     const app = this.homey.app as SalusIT600App;
-    await app.pollNow();
+    // The command was carried out; a failed poll only delays the new state
+    await app.pollNow().catch(this.error);
   }
 
   async onThermostatMode(value: string): Promise<void> {
@@ -171,11 +175,15 @@ class ThermostatDevice extends Homey.Device {
     }
 
     const mode = value as HvacMode;
-    await gateway.setClimateMode(this.deviceId, mode);
+    // Mode and preset are the same setting on the thermostat
+    await this.pendingWrites.write(
+      { thermostat_mode: mode, salus_preset_mode: undefined },
+      () => gateway.setClimateMode(this.deviceId, mode),
+    );
 
-    // Poll to get updated state
     const app = this.homey.app as SalusIT600App;
-    await app.pollNow();
+    // The command was carried out; a failed poll only delays the new state
+    await app.pollNow().catch(this.error);
   }
 
   async onPresetMode(value: string): Promise<void> {
@@ -187,11 +195,14 @@ class ThermostatDevice extends Homey.Device {
     }
 
     const preset = value as PresetMode;
-    await gateway.setClimatePreset(this.deviceId, preset);
+    await this.pendingWrites.write(
+      { salus_preset_mode: preset, thermostat_mode: undefined },
+      () => gateway.setClimatePreset(this.deviceId, preset),
+    );
 
-    // Poll to get updated state
     const app = this.homey.app as SalusIT600App;
-    await app.pollNow();
+    // The command was carried out; a failed poll only delays the new state
+    await app.pollNow().catch(this.error);
   }
 }
 

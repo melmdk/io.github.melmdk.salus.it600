@@ -24,6 +24,12 @@ import { IT600StoredProtocolError } from './salus-api';
  */
 export const STORED_PROTOCOL_FAILURE_LIMIT = 3;
 
+/**
+ * Failed polls in a row before the gateway counts as gone. One slow answer is
+ * common and must not block commands or make every device unavailable.
+ */
+export const POLL_FAILURE_LIMIT = 3;
+
 /** The part of Homey's settings manager the connection uses. */
 export interface SettingsStore {
   get(key: string): unknown;
@@ -41,6 +47,8 @@ export interface ManagedGateway {
   connect(): Promise<{ protocol: ProtocolName }>;
   setCombinedDetailRequests(enabled: boolean): void;
   pollStatus(): Promise<void>;
+  /** Start with the devices `previous` knew, if it is the same gateway, until the first poll. */
+  adoptDevices(previous: this): void;
 }
 
 /** Host, EUID and the protocol to try first (when one is known) for one connect attempt. */
@@ -65,12 +73,15 @@ export interface GatewayConnectionOptions<G extends ManagedGateway> {
   logger: ConnectionLogger;
   /** Build a fresh client for one connect attempt. */
   createGateway: (target: ConnectTarget) => G;
-  /** Called after every successful poll, so devices update. */
+  /** Called after every successful poll, and when the gateway is given up, so devices update. */
   onDevicesUpdated: () => void;
 }
 
 export class GatewayConnection<G extends ManagedGateway> {
   private gateway: G | null = null;
+  /** The last connected gateway, also after it was dropped. */
+  private lastGateway: G | null = null;
+  private failedPolls = 0;
   /** Connects run one at a time, so two gateway instances never race each other. */
   private connectQueue: Promise<unknown> = Promise.resolve();
   private pendingConnects = 0;
@@ -177,8 +188,9 @@ export class GatewayConnection<G extends ManagedGateway> {
 
   /**
    * One poll-loop tick: reconnect when there is no gateway, then poll. A
-   * failed poll drops the gateway so the next tick reconnects, unless a
-   * connect replaced it meanwhile. Never throws.
+   * POLL_FAILURE_LIMIT failed polls in a row drop the gateway, so devices
+   * become unavailable and the next tick reconnects, unless a connect
+   * replaced it meanwhile. Never throws.
    */
   async pollOnce(): Promise<void> {
     // A connect in progress is replacing the gateway; the next tick polls it.
@@ -202,8 +214,11 @@ export class GatewayConnection<G extends ManagedGateway> {
       await this.refreshDevices();
     } catch (err) {
       this.logger.error('Polling error:', err);
-      // Drop the gateway so the next tick reconnects, unless a connect replaced it meanwhile.
-      if (this.gateway === polled) this.gateway = null;
+      if (!polled || this.gateway !== polled) return; // No gateway yet, or a connect replaced it meanwhile
+      this.failedPolls += 1;
+      if (this.failedPolls < POLL_FAILURE_LIMIT) return;
+      this.gateway = null;
+      this.onDevicesUpdated();
     }
   }
 
@@ -212,6 +227,9 @@ export class GatewayConnection<G extends ManagedGateway> {
     const { gateway } = this;
     if (!gateway) return;
     await gateway.pollStatus();
+    // Replaced while it was polled: the devices would now read the new one, which has no answers yet
+    if (this.gateway !== gateway) return;
+    this.failedPolls = 0;
     this.onDevicesUpdated();
   }
 
@@ -257,6 +275,9 @@ export class GatewayConnection<G extends ManagedGateway> {
     const settings = connectedSettings(previous, attempt.host, attempt.euid, detected, combinedDetails);
     // The in-session fallback (rejected / left out / dropped) is never persisted.
     gateway.setCombinedDetailRequests(settings.combinedDetails !== false);
+    if (this.lastGateway) gateway.adoptDevices(this.lastGateway);
+    this.lastGateway = gateway;
+    this.failedPolls = 0;
     this.gateway = gateway;
     this.settings.set('gateway', settings);
     this.writeStatus(true, `Connected to ${settings.host}`, alwaysReport, input);

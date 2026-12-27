@@ -107,7 +107,7 @@ You can view and update your gateway connection settings at any time:
 - Humidity monitoring (where supported)
 - Battery level monitoring
 - HVAC mode control (Off, Heat, Cool, Auto)
-- Preset modes (Follow Schedule, Permanent Hold, Temporary Hold, Eco, Off, and Away on the SQ610)
+- Preset modes (Follow Schedule, Permanent Hold, Temporary Hold, Off, Eco on the FC600, and Away on the SQ610)
 - Problem alarm with the active fault descriptions
 
 ### Binary Sensors
