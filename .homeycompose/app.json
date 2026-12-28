@@ -1,6 +1,6 @@
 {
   "id": "io.github.melmdk.salus.it600",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "compatibility": ">=12.4.0",
   "sdk": 3,
   "platforms": [
@@ -8,10 +8,10 @@
   ],
   "brandColor": "#00A651",
   "name": {
-    "en": "Salus IT600"
+    "en": "Salus iT600"
   },
   "description": {
-    "en": "Control your Salus IT600 smart home devices locally via the UG600/UGE600 gateway. Supports thermostats, temperature sensors, door/window sensors, smart plugs, and roller shutters. No cloud required."
+    "en": "Just the right warmth in every room, straight from your own network"
   },
   "category": [
     "climate"
@@ -42,5 +42,17 @@
     "text": {
       "en": "Based on pyit600 and homeassistant_salus by Edgars Poplavskis (https://github.com/epoplavskis/pyit600)"
     }
+  },
+  "tags": {
+    "en": [
+      "salus",
+      "it600",
+      "ug600",
+      "uge600",
+      "underfloor heating",
+      "thermostat",
+      "heating",
+      "floor heating"
+    ]
   }
 }

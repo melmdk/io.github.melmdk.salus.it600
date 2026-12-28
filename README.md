@@ -1,4 +1,4 @@
-# Salus IT600 for Homey
+# Salus iT600 for Homey
 
 Control and monitor your Salus IT600 smart home devices locally through Homey via the UG600/UGE600 gateway.
 

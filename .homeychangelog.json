@@ -25,5 +25,8 @@
   },
   "0.9.0": {
     "en": "First release: Salus IT600 thermostats, temperature, door, window, water, smoke and occupancy sensors, plugs and roller shutters over the local gateway, no cloud needed."
+  },
+  "0.11.1": {
+    "en": "New icon, pictures and texts for the Homey App Store. The app is now in English only."
   }
 }
