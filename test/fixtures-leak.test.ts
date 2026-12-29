@@ -92,3 +92,22 @@ for (const file of files) {
     assert.ok(!text.toLowerCase().includes(euid), 'configured EUID found');
   });
 }
+
+/** Neutral names given to the devices of the captured gateway. */
+const NEUTRAL_NAMES = new Set([
+  'Attic storage', 'Basement stairs', 'Bathroom 1', 'Bathroom 2', 'Bedroom 1', 'Bedroom 2', 'Bedroom 3',
+  'Guest room', 'Hall & Kitchen', 'Living room', 'Main bedroom', 'Rep1', 'Socket 1', 'Toilet', 'Utility room',
+]);
+
+test('fixtures only use neutral device names, never those of a real home', () => {
+  let seen = 0;
+  for (const file of files) {
+    const text = fs.readFileSync(path.join(dir, file), 'utf8');
+    for (const [, name] of text.matchAll(/\\?"(?:deviceName|name)\\?"\s*:\s*\\?"([^"\\]*)\\?"/g)) {
+      if (file === 'protocol-vectors.json') continue;
+      seen += 1;
+      assert.ok(NEUTRAL_NAMES.has(name), `device name in ${file} is not on the neutral list`);
+    }
+  }
+  assert.ok(seen > 0);
+});
