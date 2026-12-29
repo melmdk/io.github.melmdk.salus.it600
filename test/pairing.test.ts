@@ -150,11 +150,11 @@ test('pairing list merges last-seen devices', async () => {
       polled = true;
     },
   });
-  // Bedroom 2 is in the cached snapshot but drops out of the fresh poll; Bad
+  // Bedroom 2 is in the cached snapshot but drops out of the fresh poll;
   // Bathroom 2 is renamed by the fresh poll.
   registerGatewayPairing(session, app, () => (polled
-    ? [device('bad', 'Bathroom 2 (new)'), device('stue', 'Living room')]
-    : [device('sample', 'Bedroom 2'), device('bad', 'Bathroom 2')]));
+    ? [device('bathroom', 'Bathroom 2 (new)'), device('living', 'Living room')]
+    : [device('bedroom', 'Bedroom 2'), device('bathroom', 'Bathroom 2')]));
 
   const list = await trigger('list_devices') as PairingDeviceData[];
   assert.equal(refreshCount(), 1);
@@ -211,7 +211,7 @@ test('pairing list falls back to last-seen devices when the fresh poll fails', a
   const timeout = () => Promise.reject(new IT600ConnectionError('Gateway request timeout'));
   const { session, trigger } = fakeSession();
   const { app } = fakeApp({ gateway: connectedGateway(), refreshDevices: timeout });
-  registerGatewayPairing(session, app, () => [device('sample', 'Bedroom 2')]);
+  registerGatewayPairing(session, app, () => [device('bedroom', 'Bedroom 2')]);
 
   const list = await trigger('list_devices') as PairingDeviceData[];
   assert.deepEqual(list.map((d) => d.name), ['Bedroom 2']);
