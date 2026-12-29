@@ -31,5 +31,8 @@
   },
   "0.11.2": {
     "en": "New front picture and app icon. The texts now say clearly that this is an unofficial community app."
+  },
+  "0.12.0": {
+    "en": "New flow cards: set the preset mode, boost to a temperature for a while, heating started or stopped, and a device that goes offline or comes back. The buttons on the thermostat can be locked."
   }
 }

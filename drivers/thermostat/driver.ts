@@ -6,8 +6,28 @@ import type { ClimateDevice, PairingDeviceData } from '../../lib/device-types';
 import { registerGatewayPairing, registerGatewayRepair } from '../../lib/pairing';
 import type { SalusAppApi } from '../../lib/pairing';
 
+/** The thermostat as its flow cards use it. */
+interface FlowThermostat extends Homey.Device {
+  setPresetFromFlow(preset: string): Promise<void>;
+  setKeypadLockFromFlow(locked: boolean): Promise<void>;
+  startBoost(temperature: number, minutes: number): Promise<void>;
+}
+
 class ThermostatDriver extends Homey.Driver {
   async onInit(): Promise<void> {
+    // The triggers for heating and preset are run by Homey itself, from the capabilities
+    const { flow } = this.homey;
+    flow.getConditionCard('is_heating')
+      .registerRunListener(async (args: { device: FlowThermostat }) => args.device.getCapabilityValue('salus_heating') === true);
+    flow.getConditionCard('preset_mode_is')
+      .registerRunListener(async (args: { device: FlowThermostat; preset: string }) => args.device.getCapabilityValue('salus_preset_mode') === args.preset);
+    flow.getActionCard('set_preset_mode')
+      .registerRunListener((args: { device: FlowThermostat; preset: string }) => args.device.setPresetFromFlow(args.preset));
+    flow.getActionCard('set_keypad_lock')
+      .registerRunListener((args: { device: FlowThermostat; state: string }) => args.device.setKeypadLockFromFlow(args.state === 'on'));
+    flow.getActionCard('boost')
+      .registerRunListener((args: { device: FlowThermostat; temperature: number; minutes: number }) => args.device.startBoost(args.temperature, args.minutes));
+
     this.log('Thermostat driver initialized');
   }
 

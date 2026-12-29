@@ -14,9 +14,14 @@ class FakeDevice {
   capabilities = new Map<string, unknown>();
   listeners = new Map<string, Listener>();
   unavailable: string | null = null;
-  homey = { app: { getGateway: () => gateway, pollNow: () => pollNow() }, on: () => undefined, off: () => undefined };
+  homey = {
+    app: { getGateway: () => gateway, pollNow: () => pollNow() }, on: () => undefined, off: () => undefined,
+    flow: { getDeviceTriggerCard: () => ({ trigger: async () => undefined }) },
+  };
   getData() { return { id: 'dev-1' }; }
   getName() { return 'Office'; }
+  getStoreValue() { return undefined; }
+  async unsetStoreValue() { /* unused */ }
   log() { /* quiet */ }
   error() { /* quiet */ }
   hasCapability() { return true; }

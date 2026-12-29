@@ -1,0 +1,12 @@
+{
+  "title": {
+    "en": "A Salus device came back online"
+  },
+  "args": [
+    {
+      "name": "device",
+      "type": "device",
+      "filter": "driver_id=thermostat|wiring-centre|temperature-sensor|binary-sensor|switch|cover"
+    }
+  ]
+}

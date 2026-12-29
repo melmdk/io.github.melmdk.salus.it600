@@ -12,7 +12,16 @@ from:
 Test vectors in test/fixtures/protocol-vectors.json were generated with
 salus-it600-client 0.7.0.
 
-The ported code is covered by the following copyright and permission
+Parts of this app are based on Salus Controls 1.2.20 for Homey by Justin
+Zarb (app id uk.co.zarb.salusit600), licensed under the GNU General Public
+License v3.0, like this app (see LICENSE). Changed in December 2026:
+
+- lib/battery-alarm.ts is adapted from its BatteryAlarmStabilizer
+- lib/boost.ts is written anew after its boost
+- the keypad lock and the flow cards for heating, preset mode and
+  offline/online follow its features
+
+The code ported from salus-it600-client and pyit600 is covered by the following copyright and permission
 notice (from salus-it600-client's LICENSE-MIT, which preserves the pyit600
 notice):
 

@@ -149,6 +149,8 @@ export interface ApiDeviceStatus {
     RunningState: number;
     SunnySetpoint_x100?: number;
     BatteryLevel?: number;
+    /** 1: the buttons on the thermostat are locked. */
+    LockKey?: number;
     /** ErrorNN fault flags (1 = active), see THERMOSTAT_ERROR_CODES. */
     [errorFlag: `Error${number}`]: number | undefined;
   };

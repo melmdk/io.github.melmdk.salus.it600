@@ -12,9 +12,11 @@ let failNext = false;
 let gateway: unknown = null;
 
 class FakeDevice {
-  homey = { app: { getGateway: () => gateway, pollNow: async () => undefined }, on: () => undefined, off: () => undefined };
+  homey = { app: { getGateway: () => gateway, pollNow: async () => undefined }, on: () => undefined, off: () => undefined, flow: { getDeviceTriggerCard: () => ({ trigger: async () => undefined }) } };
   getData() { return { id: 'dev-1' }; }
   getName() { return 'Test device'; }
+  getStoreValue() { return undefined; }
+  async unsetStoreValue() { /* unused */ }
   log() { /* quiet */ }
   error() { /* quiet */ }
   hasCapability() { return true; }

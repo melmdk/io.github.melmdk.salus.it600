@@ -8,11 +8,18 @@
 export interface AvailabilityTarget {
   setAvailable(): Promise<unknown>;
   setUnavailable(message?: string | null): Promise<unknown>;
+  error(err: unknown): void;
+  homey: {
+    flow: { getDeviceTriggerCard(id: string): { trigger(device: never, tokens?: Record<string, unknown>): Promise<unknown> } };
+  };
 }
 
 export class AvailabilityTracker {
   /** null: available; a string: unavailable with that message; undefined: nothing applied yet. */
   private applied: string | null | undefined = undefined;
+  /** Whether the device was seen available, and whether flows were told that it went away since. */
+  private seen = false;
+  private lost = false;
 
   /**
    * Record `reason` (null for available, else the unavailable message) and
@@ -33,16 +40,29 @@ export class AvailabilityTracker {
   /**
    * Make `device` available (null) or unavailable with `reason`, only when
    * that differs from what was last applied. A failed call is rethrown and
-   * retried on the next update.
+   * retried on the next update. Flows hear about a device that was available
+   * and goes away, and when it is back: once each, also when a call is retried.
    */
   async update(device: AvailabilityTarget, reason: string | null): Promise<void> {
     if (!this.changed(reason)) return;
+    if (reason !== null && this.seen && !this.lost) {
+      this.lost = true;
+      this.fire(device, 'device_offline', { reason }); // while it is still available
+    }
     try {
       await (reason === null ? device.setAvailable() : device.setUnavailable(reason));
     } catch (err) {
       this.forget();
       throw err;
     }
+    if (reason !== null) return;
+    if (this.lost) this.fire(device, 'device_online');
+    this.seen = true;
+    this.lost = false;
+  }
+
+  private fire(device: AvailabilityTarget, card: string, tokens?: Record<string, unknown>): void {
+    device.homey.flow.getDeviceTriggerCard(card).trigger(device as never, tokens).catch((err) => device.error(err));
   }
 }
 

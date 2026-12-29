@@ -94,7 +94,7 @@ export function parseClimateDevice(device: ApiDeviceStatus, previous?: ClimateDe
       presetModes: [PRESET_FOLLOW_SCHEDULE, PRESET_PERMANENT_HOLD, PRESET_OFF, PRESET_AWAY],
       fanMode: null,
       fanModes: null,
-      locked: null,
+      locked: th.LockKey === undefined ? null : th.LockKey === 1,
       supportedFeatures: SUPPORT_TARGET_TEMPERATURE | SUPPORT_PRESET_MODE,
       ...extras,
     };

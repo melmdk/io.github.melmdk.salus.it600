@@ -101,6 +101,23 @@ async function fc600Gateway() {
   return { transport, gateway, id: target.uniqueId };
 }
 
+test('the keypad lock is written to the thermostat, and refused on the FC600', async () => {
+  const euid = '0123456789ABCDEF';
+  const transport = fakeGateway({
+    protocol: 'aes-256-cbc', euid, fixtures: { readall: loadFixture('readall') }, detailPool: [loadFixture('deviceid-combined')],
+  });
+  const gateway = new IT600Gateway(euid, '10.0.0.9', { transport, protocol: 'aes-256-cbc' });
+  await gateway.pollStatus();
+  const [id] = gateway.getClimateDevices().keys();
+  await gateway.setClimateLock(id, true);
+  await gateway.setClimateLock(id, false);
+  assert.deepEqual(transport.writes.map((w) => w.id?.[0].sIT600TH), [{ SetLockKey: 1 }, { SetLockKey: 0 }]);
+
+  const fc600 = await fc600Gateway();
+  await assert.rejects(fc600.gateway.setClimateLock(fc600.id, true), /lock is not supported/);
+  assert.equal(fc600.transport.writes.length, 0);
+});
+
 test('away is rejected on an FC600 and nothing is written', async () => {
   const { transport, gateway, id } = await fc600Gateway();
   await assert.rejects(gateway.setClimatePreset(id, 'Away'), (err: Error) => {

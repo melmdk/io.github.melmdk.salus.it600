@@ -111,6 +111,7 @@ You can view and update your gateway connection settings at any time:
 - Battery level monitoring
 - HVAC mode control (Off, Heat, Cool, Auto)
 - Preset modes (Follow Schedule, Permanent Hold, Temporary Hold, Off, Eco on the FC600, and Away on the SQ610)
+- Keypad lock (not on the FC600)
 - Problem alarm with the active fault descriptions
 
 ### Binary Sensors
@@ -134,33 +135,22 @@ You can view and update your gateway connection settings at any time:
 
 ## Homey Flows
 
-All capabilities support Homey Flows:
+Homey adds its own cards for temperature, target temperature, thermostat mode, battery, alarms, plugs and blinds. The app adds these:
 
 ### Triggers (When...)
-- Temperature changed
-- Target temperature changed
-- Thermostat mode changed
-- Battery level changed
-- Battery alarm
-- Contact alarm changed
-- Switch turned on/off
-- Cover opened/closed
+- Heating started / Heating stopped (thermostats)
+- The preset mode changed (thermostats)
+- A Salus device went offline / came back online
 - A problem started (thermostats and wiring centres)
 
 ### Conditions (And...)
-- Temperature is above/below
-- Thermostat mode is
-- Battery level is below
-- Contact is open/closed
-- Switch is on/off
+- Heating is on (thermostats)
+- The preset mode is
 
 ### Actions (Then...)
-- Set target temperature
-- Set thermostat mode
-- Set preset mode
-- Turn switch on/off
-- Open/Close/Stop cover
-- Set cover position
+- Set the preset mode: Follow Schedule, Permanent Hold, Off, Away (SQ610) or Eco (FC600)
+- Boost to a temperature for a while. Afterwards the thermostat goes back to its schedule or its old temperature, also if the app was restarted meanwhile. A temperature chosen during the boost is kept
+- Turn the keypad lock on or off
 
 ## Troubleshooting
 
@@ -212,6 +202,7 @@ This app is based on the work of:
 
 - **[pyit600](https://github.com/epoplavskis/pyit600)** - Python client for Salus IT600 by Edgars Poplavskis
 - **[homeassistant_salus](https://github.com/epoplavskis/homeassistant_salus)** - Home Assistant integration by Edgars Poplavskis
+- **Salus Controls for Homey** by Justin Zarb (GPL-3.0) - the ideas for boost, the keypad lock and several flow cards, and the battery alarm that does not flicker
 
 ## Support
 
@@ -220,7 +211,7 @@ This app is based on the work of:
 
 ## License
 
-This project is licensed under the **GNU General Public License v3.0** (GPL-3.0), the same license as the original [pyit600](https://github.com/epoplavskis/pyit600) project.
+This project is licensed under the **GNU General Public License v3.0** (GPL-3.0). The parts ported from pyit600 and salus-it600-client are under the MIT license; see [NOTICE](NOTICE).
 
 See [LICENSE](LICENSE) for details.
 

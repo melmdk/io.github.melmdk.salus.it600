@@ -1,0 +1,74 @@
+{
+  "triggers": [
+    { "id": "salus_heating_true", "title": { "en": "Heating started" } },
+    { "id": "salus_heating_false", "title": { "en": "Heating stopped" } },
+    {
+      "id": "salus_preset_mode_changed",
+      "title": { "en": "The preset mode changed" },
+      "tokens": [
+        { "name": "salus_preset_mode", "type": "string", "title": { "en": "Preset mode" }, "example": { "en": "Follow Schedule" } }
+      ]
+    }
+  ],
+  "conditions": [
+    { "id": "is_heating", "title": { "en": "Heating !{{is|is not}} on" } },
+    {
+      "id": "preset_mode_is",
+      "title": { "en": "The preset mode !{{is|is not}}..." },
+      "titleFormatted": { "en": "The preset mode !{{is|is not}} [[preset]]" },
+      "args": [
+        {
+          "name": "preset", "type": "dropdown", "title": { "en": "Preset mode" },
+          "values": [
+            { "id": "Follow Schedule", "title": { "en": "Follow Schedule" } },
+            { "id": "Permanent Hold", "title": { "en": "Permanent Hold" } },
+            { "id": "Temporary Hold", "title": { "en": "Temporary Hold (FC600)" } },
+            { "id": "Eco", "title": { "en": "Eco (FC600)" } },
+            { "id": "Off", "title": { "en": "Off" } },
+            { "id": "Away", "title": { "en": "Away (SQ610)" } }
+          ]
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "set_preset_mode",
+      "title": { "en": "Set the preset mode to..." },
+      "titleFormatted": { "en": "Set the preset mode to [[preset]]" },
+      "args": [
+        {
+          "name": "preset", "type": "dropdown", "title": { "en": "Preset mode" },
+          "values": [
+            { "id": "Follow Schedule", "title": { "en": "Follow Schedule" } },
+            { "id": "Permanent Hold", "title": { "en": "Permanent Hold" } },
+            { "id": "Eco", "title": { "en": "Eco (FC600)" } },
+            { "id": "Off", "title": { "en": "Off" } },
+            { "id": "Away", "title": { "en": "Away (SQ610)" } }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "boost",
+      "title": { "en": "Boost to a temperature for a while" },
+      "titleFormatted": { "en": "Boost to [[temperature]] for [[minutes]]" },
+      "hint": { "en": "Goes back to the old temperature or the schedule afterwards. A temperature chosen during the boost is kept." },
+      "args": [
+        { "name": "temperature", "type": "range", "title": { "en": "Temperature" }, "min": 5, "max": 35, "step": 0.5, "value": 22, "label": "°C", "labelDecimals": 1 },
+        { "name": "minutes", "type": "number", "title": { "en": "Minutes" }, "min": 1, "max": 1440, "step": 1, "value": 60, "placeholder": { "en": "Minutes" } }
+      ]
+    },
+    {
+      "id": "set_keypad_lock",
+      "title": { "en": "Turn the keypad lock on or off" },
+      "titleFormatted": { "en": "Turn the keypad lock [[state]]" },
+      "args": [
+        {
+          "name": "state", "type": "dropdown", "title": { "en": "Keypad lock" },
+          "values": [ { "id": "on", "title": { "en": "on" } }, { "id": "off", "title": { "en": "off" } } ]
+        }
+      ]
+    }
+  ]
+}

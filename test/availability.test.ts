@@ -35,6 +35,8 @@ function fakeDevice() {
   const calls: string[] = [];
   let failNext = false;
   const device: AvailabilityTarget = {
+    error: () => undefined,
+    homey: { flow: { getDeviceTriggerCard: () => ({ trigger: async () => undefined }) } },
     setAvailable: async () => {
       calls.push('available');
       if (failNext) { failNext = false; throw new Error('Homey busy'); }
@@ -64,4 +66,33 @@ test('update rethrows a failed call and retries it on the next update', async ()
   await tracker.update(device, 'Device not found');
   await tracker.update(device, 'Device not found');
   assert.deepEqual(calls, ['unavailable: Device not found', 'unavailable: Device not found']);
+});
+
+test('flow events: lost once per outage, back only after lost, and none at app start', async () => {
+  const events: string[] = [];
+  let fail = false;
+  const device = {
+    error: () => undefined,
+    homey: {
+      flow: {
+        getDeviceTriggerCard: (id: string) => ({
+          trigger: async (_device: unknown, tokens: { reason?: string } = {}) => { events.push(tokens.reason ? `${id}: ${tokens.reason}` : id); },
+        }),
+      },
+    },
+    setAvailable: async () => { events.push('available'); },
+    setUnavailable: async () => { if (fail) throw new Error('Homey busy'); events.push('unavailable'); },
+  };
+  const tracker = new AvailabilityTracker();
+  await tracker.update(device, 'Gateway not reachable'); // at start: nothing was lost
+  await tracker.update(device, null);
+  assert.deepEqual(events, ['unavailable', 'available']);
+  events.length = 0;
+  fail = true;
+  await assert.rejects(tracker.update(device, 'Device offline'));
+  fail = false;
+  await tracker.update(device, 'Device offline');
+  await tracker.update(device, 'Gateway not reachable');
+  await tracker.update(device, null);
+  assert.deepEqual(events, ['device_offline: Device offline', 'unavailable', 'unavailable', 'available', 'device_online']);
 });

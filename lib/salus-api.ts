@@ -968,6 +968,21 @@ export class IT600Gateway {
     });
   }
 
+  /** Lock or unlock the buttons on the thermostat. */
+  async setClimateLock(deviceId: string, locked: boolean): Promise<void> {
+    const device = this.getClimateDevice(deviceId);
+    if (!device) {
+      throw new IT600CommandError(`Climate device not found: ${deviceId}`);
+    }
+    // The FC600 keeps its lock in another cluster, and writing that is untested
+    if (device.model === 'FC600') throw new IT600CommandError('The keypad lock is not supported on this thermostat');
+
+    await this.makeRequest('write', {
+      requestAttr: 'write',
+      id: [{ data: device.data, sIT600TH: { SetLockKey: locked ? 1 : 0 } }],
+    });
+  }
+
   /** Set fan mode for FC600 climate device */
   async setClimateFanMode(deviceId: string, mode: FanMode): Promise<void> {
     const device = this.getClimateDevice(deviceId);

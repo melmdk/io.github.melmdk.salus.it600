@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "io.github.melmdk.salus.it600",
-  "version": "0.11.2",
+  "version": "0.12.0",
   "compatibility": ">=12.4.0",
   "sdk": 3,
   "platforms": [
@@ -60,6 +60,47 @@
     "triggers": [
       {
         "title": {
+          "en": "A Salus device went offline"
+        },
+        "hint": {
+          "en": "Triggers when the device, or the whole gateway, can no longer be reached."
+        },
+        "args": [
+          {
+            "name": "device",
+            "type": "device",
+            "filter": "driver_id=thermostat|wiring-centre|temperature-sensor|binary-sensor|switch|cover"
+          }
+        ],
+        "tokens": [
+          {
+            "name": "reason",
+            "type": "string",
+            "title": {
+              "en": "Reason"
+            },
+            "example": {
+              "en": "Device offline"
+            }
+          }
+        ],
+        "id": "device_offline"
+      },
+      {
+        "title": {
+          "en": "A Salus device came back online"
+        },
+        "args": [
+          {
+            "name": "device",
+            "type": "device",
+            "filter": "driver_id=thermostat|wiring-centre|temperature-sensor|binary-sensor|switch|cover"
+          }
+        ],
+        "id": "device_online"
+      },
+      {
+        "title": {
           "en": "A problem started"
         },
         "hint": {
@@ -88,6 +129,273 @@
           }
         ],
         "id": "problem_started"
+      },
+      {
+        "id": "salus_heating_true",
+        "title": {
+          "en": "Heating started"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=thermostat"
+          }
+        ]
+      },
+      {
+        "id": "salus_heating_false",
+        "title": {
+          "en": "Heating stopped"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=thermostat"
+          }
+        ]
+      },
+      {
+        "id": "salus_preset_mode_changed",
+        "title": {
+          "en": "The preset mode changed"
+        },
+        "tokens": [
+          {
+            "name": "salus_preset_mode",
+            "type": "string",
+            "title": {
+              "en": "Preset mode"
+            },
+            "example": {
+              "en": "Follow Schedule"
+            }
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=thermostat"
+          }
+        ]
+      }
+    ],
+    "conditions": [
+      {
+        "id": "is_heating",
+        "title": {
+          "en": "Heating !{{is|is not}} on"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=thermostat"
+          }
+        ]
+      },
+      {
+        "id": "preset_mode_is",
+        "title": {
+          "en": "The preset mode !{{is|is not}}..."
+        },
+        "titleFormatted": {
+          "en": "The preset mode !{{is|is not}} [[preset]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=thermostat"
+          },
+          {
+            "name": "preset",
+            "type": "dropdown",
+            "title": {
+              "en": "Preset mode"
+            },
+            "values": [
+              {
+                "id": "Follow Schedule",
+                "title": {
+                  "en": "Follow Schedule"
+                }
+              },
+              {
+                "id": "Permanent Hold",
+                "title": {
+                  "en": "Permanent Hold"
+                }
+              },
+              {
+                "id": "Temporary Hold",
+                "title": {
+                  "en": "Temporary Hold (FC600)"
+                }
+              },
+              {
+                "id": "Eco",
+                "title": {
+                  "en": "Eco (FC600)"
+                }
+              },
+              {
+                "id": "Off",
+                "title": {
+                  "en": "Off"
+                }
+              },
+              {
+                "id": "Away",
+                "title": {
+                  "en": "Away (SQ610)"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "actions": [
+      {
+        "id": "set_preset_mode",
+        "title": {
+          "en": "Set the preset mode to..."
+        },
+        "titleFormatted": {
+          "en": "Set the preset mode to [[preset]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=thermostat"
+          },
+          {
+            "name": "preset",
+            "type": "dropdown",
+            "title": {
+              "en": "Preset mode"
+            },
+            "values": [
+              {
+                "id": "Follow Schedule",
+                "title": {
+                  "en": "Follow Schedule"
+                }
+              },
+              {
+                "id": "Permanent Hold",
+                "title": {
+                  "en": "Permanent Hold"
+                }
+              },
+              {
+                "id": "Eco",
+                "title": {
+                  "en": "Eco (FC600)"
+                }
+              },
+              {
+                "id": "Off",
+                "title": {
+                  "en": "Off"
+                }
+              },
+              {
+                "id": "Away",
+                "title": {
+                  "en": "Away (SQ610)"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "boost",
+        "title": {
+          "en": "Boost to a temperature for a while"
+        },
+        "titleFormatted": {
+          "en": "Boost to [[temperature]] for [[minutes]]"
+        },
+        "hint": {
+          "en": "Goes back to the old temperature or the schedule afterwards. A temperature chosen during the boost is kept."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=thermostat"
+          },
+          {
+            "name": "temperature",
+            "type": "range",
+            "title": {
+              "en": "Temperature"
+            },
+            "min": 5,
+            "max": 35,
+            "step": 0.5,
+            "value": 22,
+            "label": "°C",
+            "labelDecimals": 1
+          },
+          {
+            "name": "minutes",
+            "type": "number",
+            "title": {
+              "en": "Minutes"
+            },
+            "min": 1,
+            "max": 1440,
+            "step": 1,
+            "value": 60,
+            "placeholder": {
+              "en": "Minutes"
+            }
+          }
+        ]
+      },
+      {
+        "id": "set_keypad_lock",
+        "title": {
+          "en": "Turn the keypad lock on or off"
+        },
+        "titleFormatted": {
+          "en": "Turn the keypad lock [[state]]"
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=thermostat"
+          },
+          {
+            "name": "state",
+            "type": "dropdown",
+            "title": {
+              "en": "Keypad lock"
+            },
+            "values": [
+              {
+                "id": "on",
+                "title": {
+                  "en": "on"
+                }
+              },
+              {
+                "id": "off",
+                "title": {
+                  "en": "off"
+                }
+              }
+            ]
+          }
+        ]
       }
     ]
   },
@@ -662,6 +970,16 @@
       "insightsTitleFalse": {
         "en": "Heating stopped"
       }
+    },
+    "salus_keypad_lock": {
+      "type": "boolean",
+      "title": {
+        "en": "Keypad lock"
+      },
+      "getable": true,
+      "setable": true,
+      "uiComponent": "toggle",
+      "insights": false
     },
     "salus_lqi": {
       "type": "number",

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-29
+
+### Added
+- Flow action "Set the preset mode": schedule, permanent hold, off, away or eco
+- Flow action "Boost": another temperature for a while, then back to the schedule or the old temperature
+- Flow triggers for heating started and stopped, a changed preset mode, and a device that goes offline or comes back
+- Flow conditions for heating and preset mode
+- Keypad lock, as a switch and a flow action (not on the FC600)
+
+### Changed
+- The battery alarm stops only after 30 minutes of good readings, so it no longer flickers
+
 ## [0.11.1] - 2026-12-28
 
 ### Changed
