@@ -28,5 +28,8 @@
   },
   "0.11.1": {
     "en": "New icon, pictures and texts for the Homey App Store. The app is now in English only."
+  },
+  "0.11.2": {
+    "en": "New front picture and app icon. The texts now say clearly that this is an unofficial community app."
   }
 }

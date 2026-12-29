@@ -1,5 +1,8 @@
 # Salus iT600 for Homey
 
+> **Unofficial community app.** Not made, supported or endorsed by Salus Controls.
+> Names and logos belong to their owners and are used only to show what the app works with.
+
 Control and monitor your Salus IT600 smart home devices locally through Homey via the UG600/UGE600 gateway.
 
 ## About
@@ -220,3 +223,8 @@ This app is based on the work of:
 This project is licensed under the **GNU General Public License v3.0** (GPL-3.0), the same license as the original [pyit600](https://github.com/epoplavskis/pyit600) project.
 
 See [LICENSE](LICENSE) for details.
+
+## Pictures
+
+Front picture: [Pexels](https://www.pexels.com/photo/a-person-wearing-socks-14943497/), used under the [Pexels License](https://www.pexels.com/license/).
+The device pictures are our own drawings.
